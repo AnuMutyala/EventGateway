@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import styled from "styled-components";
 import { useAdminEvents } from "../hooks/useApi";
 import { AdminEvent } from "../services/api";
@@ -17,17 +17,19 @@ export default function Admin() {
   const [showCreate, setShowCreate] = useState(false);
   const [trendEvent, setTrendEvent] = useState<AdminEvent | null>(null);
 
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearch(searchInput);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
   const { data, isLoading, isError } = useAdminEvents({
     page,
     search,
     open: openOnly || undefined,
   });
-
-  function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    setSearch(searchInput);
-    setPage(1);
-  }
 
   function handleToggleOpen() {
     setOpenOnly((v) => !v);
@@ -52,22 +54,14 @@ export default function Admin() {
         </TopBar>
 
         <FiltersRow>
-          <SearchForm onSubmit={handleSearch}>
+          <SearchForm>
             <SearchInput
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search by name, address or handler…"
             />
-            <SearchButton type="submit">Search</SearchButton>
-            {search && (
-              <ClearButton
-                type="button"
-                onClick={() => {
-                  setSearch("");
-                  setSearchInput("");
-                  setPage(1);
-                }}
-              >
+            {searchInput && (
+              <ClearButton type="button" onClick={() => setSearchInput("")}>
                 Clear
               </ClearButton>
             )}
@@ -91,11 +85,14 @@ export default function Admin() {
               <EventsTable>
                 <TableHead>
                   <tr>
-                    <HeaderCell>Event</HeaderCell>
-                    <HeaderCell>Date / Time</HeaderCell>
-                    <HeaderCell>Deadline</HeaderCell>
+                    <HeaderCell>Event Name</HeaderCell>
+                    <HeaderCell>Created On</HeaderCell>
+                    <HeaderCell>Event Date / Time</HeaderCell>
+                    <HeaderCell>Address</HeaderCell>
+                    <HeaderCell>Registration Deadline</HeaderCell>
                     <HeaderCell>Handler</HeaderCell>
-                    <HeaderCell $align="center">Registered</HeaderCell>
+                    <HeaderCell $align="center">Capacity</HeaderCell>
+                    <HeaderCell $align="center">No. of Registration</HeaderCell>
                     <HeaderCell $align="center">Status</HeaderCell>
                     <HeaderCell $align="right" />
                   </tr>
@@ -103,7 +100,7 @@ export default function Admin() {
                 <TableBody>
                   {data.events.length === 0 && (
                     <tr>
-                      <EmptyCell colSpan={7}>No events found.</EmptyCell>
+                      <EmptyCell colSpan={10}>No events found.</EmptyCell>
                     </tr>
                   )}
                   {data.events.map((ev) => {
@@ -113,11 +110,14 @@ export default function Admin() {
                     return (
                       <BodyRow key={ev.uuid}>
                         <BodyCell $emphasis>{ev.name}</BodyCell>
+                        <BodyCell>{formatDate(ev.createdAt)}</BodyCell>
                         <BodyCell>{formatDateTime(ev.dateTime)}</BodyCell>
+                        <BodyCell>{ev.address}</BodyCell>
                         <BodyCell>{formatDate(ev.deadline)}</BodyCell>
                         <BodyCell>{ev.handler.name}</BodyCell>
+                        <BodyCell $align="center">{ev.capacity}</BodyCell>
                         <BodyCell $align="center">
-                          {ev.registrationCount} / {ev.capacity}
+                          {ev.registrationCount}
                         </BodyCell>
                         <BodyCell $align="center">
                           <StatusBadge $isOpen={isOpen}>
@@ -238,20 +238,6 @@ const SearchInput = styled.input`
     outline: 2px solid #3b82f6;
     outline-offset: 0;
     border-color: #3b82f6;
-  }
-`;
-
-const SearchButton = styled.button`
-  border: 0;
-  border-radius: 0.375rem;
-  background: #1f2937;
-  color: #ffffff;
-  padding: 0.5rem 1rem;
-  font-size: 0.875rem;
-  cursor: pointer;
-
-  &:hover {
-    background: #374151;
   }
 `;
 
