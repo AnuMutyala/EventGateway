@@ -17,7 +17,7 @@ import {
   deleteEventByUuid,
 } from '../repositories/eventRepository';
 import { findEmployeeByPk, createEmployee } from '../repositories/employeeRepository';
-import { makeSearchLike, mergeUniqueEvents } from './eventService';
+import { makeLikeOp } from '../repositories/eventRepository';
 import { isValidEmail } from '../utils';
 import {
   AdminEventsResponse,
@@ -30,6 +30,21 @@ import {
 export type { AdminEventsResponse, CreateEventInput, UpdateEventInput, CreateHandlerInput, TrendPoint };
 
 const PAGE_SIZE = 10;
+
+function makeSearchLike(search: string | null) {
+  return search ? makeLikeOp('mysql', `%${search}%`) : null;
+}
+
+export function mergeUniqueEvents(base: Event[], extra: Event[]) {
+  const seen = new Set(base.map(e => e.uuid));
+  for (const e of extra) {
+    if (!seen.has(e.uuid)) {
+      base.push(e);
+      seen.add(e.uuid);
+    }
+  }
+  return base;
+}
 
 function isEventOpen(deadline: Date, registrationCount: number, capacity: number): boolean {
   return new Date(deadline) >= new Date() && registrationCount < capacity;

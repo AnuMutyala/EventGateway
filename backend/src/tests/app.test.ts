@@ -2,7 +2,7 @@ import request from 'supertest';
 import express from 'express';
 import app from '../app';
 import { errorHandler, AppError } from '../middlewares/errorHandler';
-import { mergeUniqueEvents } from '../services/eventService';
+import { mergeUniqueEvents } from '../services/adminEventService';
 
 describe('GET /api/healthz', () => {
   it('should return 200 with status ok', async () => {
