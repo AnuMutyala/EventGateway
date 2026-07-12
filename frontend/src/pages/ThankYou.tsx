@@ -1,5 +1,6 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import styled from "styled-components";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 
 export default function ThankYou() {
   const navigate = useNavigate();
@@ -13,7 +14,9 @@ export default function ThankYou() {
   return (
     <PageShell>
       <Card>
-        <Emoji>🎉</Emoji>
+        <CheckCircleIcon
+          style={{ fontSize: 64, color: "#22c55e", marginBottom: "1rem" }}
+        />
         <Title>You&apos;re registered!</Title>
         <Message>Your registration has been confirmed.</Message>
         {(eventName || registrationNo) && (
@@ -55,11 +58,6 @@ const Card = styled.div`
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
   padding: 2rem;
   text-align: center;
-`;
-
-const Emoji = styled.div`
-  margin-bottom: 1rem;
-  font-size: 3rem;
 `;
 
 const Title = styled.h1`

@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import styled from "styled-components";
+import PersonAddIcon from "@mui/icons-material/PersonAdd";
+import EventIcon from "@mui/icons-material/Event";
 import { useAdminEvents, useCloseEvent, useDeleteEvent } from "../hooks/useApi";
 import { AdminEvent } from "../services/api";
 import { formatDateTime, formatDate } from "../lib/utils";
@@ -66,10 +68,12 @@ export default function Admin() {
           </TopBarText>
           <TopBarButtons>
             <CreateButton onClick={() => setShowCreateHandler(true)}>
-              + Add Admin
+              <PersonAddIcon style={{ fontSize: 18, marginRight: 6 }} />
+              Add Admin
             </CreateButton>
             <CreateButton onClick={() => setShowCreate(true)}>
-              + Add Event
+              <EventIcon style={{ fontSize: 18, marginRight: 6 }} />
+              Add Event
             </CreateButton>
           </TopBarButtons>
         </TopBar>
@@ -273,6 +277,8 @@ const PageMeta = styled.p`
 `;
 
 const CreateButton = styled.button`
+  display: inline-flex;
+  align-items: center;
   border: 0;
   border-radius: 0.375rem;
   background: #2563eb;
