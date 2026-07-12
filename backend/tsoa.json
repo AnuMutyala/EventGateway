@@ -1,0 +1,18 @@
+{
+  "entryFile": "backend/src/controllers/tsoa/AdminEventsController.ts",
+  "noImplicitAdditionalProperties": "silently-remove-extras",
+  "controllerPathGlobs": ["backend/src/controllers/**/*.ts"],
+  "spec": {
+    "outputDirectory": "backend/dist",
+    "specVersion": 3,
+    "yaml": false
+  },
+  "routes": {
+    "routesDir": "backend/src/routes/tsoa"
+  },
+  "compilerOptions": {
+    "baseUrl": "./",
+    "rootDir": "backend/src",
+    "tsConfig": "backend/tsconfig.json"
+  }
+}
