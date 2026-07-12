@@ -54,6 +54,11 @@ export interface RegisterInput extends Record<string, unknown> {
   emailAddress: string;
 }
 
+export interface CreateHandlerInput extends Record<string, unknown> {
+  name: string;
+  email: string;
+}
+
 export interface RegisterResponse {
   registrationNo: string;
 }

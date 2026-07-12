@@ -25,6 +25,30 @@ export function useCreateEvent() {
   });
 }
 
+export function useCloseEvent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: adminApi.closeEvent,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-events'] }),
+  });
+}
+
+export function useDeleteEvent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: adminApi.deleteEvent,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-events'] }),
+  });
+}
+
+export function useCreateHandler() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: adminApi.createHandler,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['handlers'] }),
+  });
+}
+
 export function useEventTrend(uuid: string | null) {
   return useQuery({
     queryKey: ['event-trend', uuid],

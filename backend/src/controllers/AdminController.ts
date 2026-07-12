@@ -1,7 +1,14 @@
-import { Body, Controller, Get, Path, Post, Query, Route, SuccessResponse } from 'tsoa';
+import { Body, Controller, Delete, Get, Path, Post, Query, Route, SuccessResponse } from 'tsoa';
 import { findAllEmployees } from '../repositories/employeeRepository';
-import { listEventsService, createEventService, getEventTrendService } from '../services/adminEventService';
-import { AdminEventsResponse, CreateEventInput, TrendPoint } from '../types';
+import {
+  listEventsService,
+  createEventService,
+  getEventTrendService,
+  closeEventService,
+  deleteEventService,
+  createHandlerService,
+} from '../services/adminEventService';
+import { AdminEventsResponse, CreateEventInput, CreateHandlerInput, TrendPoint } from '../types';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -16,6 +23,13 @@ export class AdminHandlersController extends Controller {
   public async listHandlers(): Promise<HandlerDTO[]> {
     const employees = await findAllEmployees();
     return employees.map(e => ({ uuid: e.uuid, name: e.name, email: e.email }));
+  }
+
+  @Post('/')
+  @SuccessResponse('200')
+  public async createHandler(@Body() body: CreateHandlerInput): Promise<null> {
+    await createHandlerService(body);
+    return null;
   }
 }
 
@@ -44,5 +58,19 @@ export class AdminEventsController extends Controller {
   @SuccessResponse('200')
   public async getEventTrend(@Path() uuid: string): Promise<TrendPoint[]> {
     return getEventTrendService(uuid);
+  }
+
+  @Post('{uuid}/close')
+  @SuccessResponse('200')
+  public async closeEvent(@Path() uuid: string): Promise<null> {
+    await closeEventService(uuid);
+    return null;
+  }
+
+  @Delete('{uuid}')
+  @SuccessResponse('200')
+  public async deleteEvent(@Path() uuid: string): Promise<null> {
+    await deleteEventService(uuid);
+    return null;
   }
 }

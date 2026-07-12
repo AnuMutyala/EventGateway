@@ -10,16 +10,20 @@ import {
   findOpenEventsByHandler,
   findRegistrationsByEvent,
   createEvent,
+  closeEventByUuid,
+  deleteEventByUuid,
 } from '../repositories/eventRepository';
-import { findEmployeeByPk } from '../repositories/employeeRepository';
+import { findEmployeeByPk, createEmployee } from '../repositories/employeeRepository';
 import { makeSearchLike, mergeUniqueEvents } from './eventService';
+import { isValidEmail } from '../utils';
 import {
   AdminEventsResponse,
   CreateEventInput,
+  CreateHandlerInput,
   TrendPoint,
 } from '../types';
 
-export type { AdminEventsResponse, CreateEventInput, TrendPoint };
+export type { AdminEventsResponse, CreateEventInput, CreateHandlerInput, TrendPoint };
 
 const PAGE_SIZE = 10;
 
@@ -172,4 +176,42 @@ export async function getEventTrendService(uuid: string): Promise<TrendPoint[]> 
       }).length,
     };
   });
+}
+
+export async function closeEventService(uuid: string): Promise<void> {
+  const event = await Event.findByPk(uuid);
+  if (!event) throw new ClientError('Event not found');
+  await closeEventByUuid(uuid);
+}
+
+export async function deleteEventService(uuid: string): Promise<void> {
+  const event = await findEventByPk(uuid); // includes registrationCount subquery
+  if (!event) throw new ClientError('Event not found');
+  const regCount = getRegistrationCount(event);
+  if (regCount > 0) throw new ClientError('Cannot delete an event that has registrations');
+  await deleteEventByUuid(uuid);
+}
+
+export async function createHandlerService(body: CreateHandlerInput): Promise<void> {
+  const name = (body.name as string || '').trim();
+  const email = (body.email as string || '').trim().toLowerCase();
+  const errors: Record<string, string[]> = {};
+
+  if (!name) errors.name = ['Name is required'];
+  if (!email) {
+    errors.email = ['Email is required'];
+  } else if (!isValidEmail(email)) {
+    errors.email = ['Invalid email format'];
+  }
+
+  if (Object.keys(errors).length > 0) throw new ValidationError('Validation failed', errors);
+
+  try {
+    await createEmployee({ name, email });
+  } catch (err: any) {
+    if (err.name === 'SequelizeUniqueConstraintError') {
+      throw new ValidationError('Validation failed', { email: ['This email is already in use'] });
+    }
+    throw err;
+  }
 }

@@ -1,9 +1,11 @@
 import { useState, useEffect } from "react";
 import styled from "styled-components";
-import { useAdminEvents } from "../hooks/useApi";
+import { useAdminEvents, useCloseEvent, useDeleteEvent } from "../hooks/useApi";
 import { AdminEvent } from "../services/api";
 import { formatDateTime, formatDate } from "../lib/utils";
 import CreateEventModal from "../components/CreateEventModal";
+import CreateHandlerModal from "../components/CreateHandlerModal";
+import ConfirmModal from "../components/ConfirmModal";
 import TrendModal from "../components/TrendModal";
 import AppHeader from "../components/AppHeader";
 
@@ -15,7 +17,18 @@ export default function Admin() {
   const [searchInput, setSearchInput] = useState("");
   const [openOnly, setOpenOnly] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
+  const [showCreateHandler, setShowCreateHandler] = useState(false);
   const [trendEvent, setTrendEvent] = useState<AdminEvent | null>(null);
+  const [confirmModal, setConfirmModal] = useState<{
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    variant?: "warning" | "danger";
+    onConfirm?: () => void;
+  } | null>(null);
+
+  const closeEvent = useCloseEvent();
+  const deleteEvent = useDeleteEvent();
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -48,9 +61,14 @@ export default function Admin() {
             <PageTitle>Admin — Events</PageTitle>
             <PageMeta>{data ? `${data.total} events` : ""}</PageMeta>
           </TopBarText>
-          <CreateButton onClick={() => setShowCreate(true)}>
-            + Create Event
-          </CreateButton>
+          <TopBarButtons>
+            <CreateButton onClick={() => setShowCreateHandler(true)}>
+              + Add Admin
+            </CreateButton>
+            <CreateButton onClick={() => setShowCreate(true)}>
+              + Add Event
+            </CreateButton>
+          </TopBarButtons>
         </TopBar>
 
         <FiltersRow>
@@ -125,9 +143,53 @@ export default function Admin() {
                           </StatusBadge>
                         </BodyCell>
                         <BodyCell $align="right">
-                          <TrendButton onClick={() => setTrendEvent(ev)}>
-                            Trend
-                          </TrendButton>
+                          <ActionGroup>
+                            <TrendButton onClick={() => setTrendEvent(ev)}>
+                              Trend
+                            </TrendButton>
+                            {isOpen && (
+                              <CloseEventButton
+                                onClick={() =>
+                                  setConfirmModal({
+                                    title: "Close Event",
+                                    message: `Close "${ev.name}"? No new registrations will be accepted.`,
+                                    confirmLabel: "Close Event",
+                                    variant: "warning",
+                                    onConfirm: () => {
+                                      closeEvent.mutate(ev.uuid);
+                                      setConfirmModal(null);
+                                    },
+                                  })
+                                }
+                              >
+                                Close
+                              </CloseEventButton>
+                            )}
+                            <DeleteButton
+                              onClick={() => {
+                                if (ev.registrationCount > 0) {
+                                  setConfirmModal({
+                                    title: "Cannot Delete Event",
+                                    message: `"${ev.name}" has ${ev.registrationCount} registration(s) and cannot be deleted.`,
+                                    variant: "danger",
+                                  });
+                                  return;
+                                }
+                                setConfirmModal({
+                                  title: "Delete Event",
+                                  message: `Delete "${ev.name}"? This cannot be undone.`,
+                                  confirmLabel: "Delete",
+                                  variant: "danger",
+                                  onConfirm: () => {
+                                    deleteEvent.mutate(ev.uuid);
+                                    setConfirmModal(null);
+                                  },
+                                });
+                              }}
+                            >
+                              Delete
+                            </DeleteButton>
+                          </ActionGroup>
                         </BodyCell>
                       </BodyRow>
                     );
@@ -160,6 +222,19 @@ export default function Admin() {
       </Content>
 
       {showCreate && <CreateEventModal onClose={() => setShowCreate(false)} />}
+      {showCreateHandler && (
+        <CreateHandlerModal onClose={() => setShowCreateHandler(false)} />
+      )}
+      {confirmModal && (
+        <ConfirmModal
+          title={confirmModal.title}
+          message={confirmModal.message}
+          confirmLabel={confirmModal.confirmLabel}
+          variant={confirmModal.variant}
+          onConfirm={confirmModal.onConfirm}
+          onClose={() => setConfirmModal(null)}
+        />
+      )}
       {trendEvent && (
         <TrendModal event={trendEvent} onClose={() => setTrendEvent(null)} />
       )}
@@ -213,6 +288,11 @@ const CreateButton = styled.button`
   &:hover {
     background: #1d4ed8;
   }
+`;
+
+const TopBarButtons = styled.div`
+  display: flex;
+  gap: 0.5rem;
 `;
 
 const FiltersRow = styled.div`
@@ -342,6 +422,36 @@ const TrendButton = styled.button`
   border: 0;
   background: transparent;
   color: #2563eb;
+  font-size: 0.75rem;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+`;
+
+const ActionGroup = styled.div`
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+`;
+
+const CloseEventButton = styled.button`
+  border: 0;
+  background: transparent;
+  color: #d97706;
+  font-size: 0.75rem;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+`;
+
+const DeleteButton = styled.button`
+  border: 0;
+  background: transparent;
+  color: #dc2626;
   font-size: 0.75rem;
   cursor: pointer;
 

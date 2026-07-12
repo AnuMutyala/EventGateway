@@ -36,10 +36,25 @@ export function RegisterRoutes(app: Express) {
     return ctrl.getEventTrend(String(req.params.uuid));
   }));
 
+  app.post('/api/admin/events/:uuid/close', wrap(req => {
+    const ctrl = new AdminEventsController();
+    return ctrl.closeEvent(String(req.params.uuid));
+  }));
+
+  app.delete('/api/admin/events/:uuid', wrap(req => {
+    const ctrl = new AdminEventsController();
+    return ctrl.deleteEvent(String(req.params.uuid));
+  }));
+
   // Admin — handlers
   app.get('/api/admin/handlers', wrap(() => {
     const ctrl = new AdminHandlersController();
     return ctrl.listHandlers();
+  }));
+
+  app.post('/api/admin/handlers', wrap(req => {
+    const ctrl = new AdminHandlersController();
+    return ctrl.createHandler(req.body);
   }));
 
   // Public — events

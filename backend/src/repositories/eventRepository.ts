@@ -78,3 +78,11 @@ export async function createEvent(data: {
 }): Promise<Event> {
   return Event.create(data);
 }
+
+export async function closeEventByUuid(uuid: string): Promise<void> {
+  await Event.update({ deadline: new Date() }, { where: { uuid } });
+}
+
+export async function deleteEventByUuid(uuid: string): Promise<void> {
+  await Event.destroy({ where: { uuid } });
+}

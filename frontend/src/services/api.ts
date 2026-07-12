@@ -82,6 +82,18 @@ export const adminApi = {
     const res = await api.post<TrendItem[]>(`/admin/events/${uuid}/trend`);
     return res.data;
   },
+
+  closeEvent: async (uuid: string): Promise<void> => {
+    await api.post(`/admin/events/${uuid}/close`);
+  },
+
+  deleteEvent: async (uuid: string): Promise<void> => {
+    await api.delete(`/admin/events/${uuid}`);
+  },
+
+  createHandler: async (data: { name: string; email: string }): Promise<void> => {
+    await api.post('/admin/handlers', data);
+  },
 };
 
 export const publicApi = {
