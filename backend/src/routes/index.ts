@@ -1,8 +1,6 @@
 import { Express, Request, Response, NextFunction } from 'express';
-import { AdminEventsController } from '../controllers/AdminEventsController';
-import { AdminHandlersController } from '../controllers/AdminHandlersController';
-import { PublicEventsController } from '../controllers/PublicEventsController';
-import { PublicRegisterController } from '../controllers/PublicRegisterController';
+import { AdminEventsController, AdminHandlersController } from '../controllers/AdminController';
+import { PublicEventsController, PublicRegisterController } from '../controllers/PublicController';
 
 function wrap(
   fn: (req: Request, res: Response) => Promise<unknown>,

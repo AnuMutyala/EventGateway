@@ -4,6 +4,11 @@ export interface PaginatedEventsQuery {
   open?: string;
 }
 
+export interface HandlerDTO {
+  uuid: string;
+  name: string;
+}
+
 export interface AdminEventItem {
   uuid: string;
   createdAt: string;
@@ -13,10 +18,7 @@ export interface AdminEventItem {
   deadline: string;
   capacity: number;
   registrationCount: number;
-  handler: {
-    uuid: string;
-    name: string;
-  };
+  handler: HandlerDTO;
 }
 
 export interface AdminEventsResponse {
@@ -24,13 +26,19 @@ export interface AdminEventsResponse {
   events: AdminEventItem[];
 }
 
-export interface CreateEventInput {
+export interface CreateEventInput extends Record<string, unknown> {
   name: string;
   dateTime: string;
   postalCode: string;
   deadline: string;
   capacity: number;
   handlerUuid: string;
+}
+
+export interface TrendPoint {
+  date: string;
+  registrationCount: number;
+  newRegistrationCount: number;
 }
 
 export interface PublicEventItem {
@@ -41,7 +49,7 @@ export interface PublicEventItem {
   deadline: string;
 }
 
-export interface RegisterInput {
+export interface RegisterInput extends Record<string, unknown> {
   eventUuid: string;
   emailAddress: string;
 }
@@ -49,3 +57,4 @@ export interface RegisterInput {
 export interface RegisterResponse {
   registrationNo: string;
 }
+

@@ -36,6 +36,31 @@ describe('errorHandler middleware', () => {
     expect(res.status).toBe(418);
     expect(res.body.message).toBe('something bad');
   });
+
+  it('should default AppError statusCode to 500', async () => {
+    const testApp = express();
+    testApp.get('/apperr-default', (_req, _res) => {
+      throw new AppError('default status');
+    });
+    testApp.use(errorHandler);
+
+    const res = await request(testApp).get('/apperr-default');
+    expect(res.status).toBe(500);
+    expect(res.body.message).toBe('default status');
+  });
+
+  it('should include errors field when AppError has errors', async () => {
+    const testApp = express();
+    testApp.get('/apperr-errors', (_req, _res) => {
+      throw new AppError('validation failed', 422, { field: ['is required'] });
+    });
+    testApp.use(errorHandler);
+
+    const res = await request(testApp).get('/apperr-errors');
+    expect(res.status).toBe(422);
+    expect(res.body.message).toBe('validation failed');
+    expect(res.body.errors).toEqual({ field: ['is required'] });
+  });
 });
 
 describe('mergeUniqueEvents', () => {

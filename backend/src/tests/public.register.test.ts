@@ -1,12 +1,13 @@
 import request from 'supertest';
-import app from '../app';
-import { sequelize, Employee, Event, Registration } from '../models';
 import { v4 as uuidv4 } from 'uuid';
+import app from '../app';
+import { Employee, Event, Registration, sequelize } from '../models';
 
 let employee: Employee;
 let openEvent: Event;
 let closedEvent: Event;
 let fullEvent: Event;
+let pastEvent: Event;
 
 beforeAll(async () => {
   await sequelize.authenticate();
@@ -23,6 +24,7 @@ beforeEach(async () => {
   });
 
   const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const pastDate = new Date(Date.now() - 1 * 24 * 60 * 60 * 1000);
   const futureDeadline = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
   const pastDeadline = new Date(Date.now() - 1 * 24 * 60 * 60 * 1000);
 
@@ -47,6 +49,13 @@ beforeEach(async () => {
   await Registration.create({
     uuid: uuidv4(), eventUuid: fullEvent.uuid,
     emailAddress: 'full@test.com', registrationNo: '00001',
+  });
+
+  // pastDate as dateTime but futureDeadline — so only the dateTime check triggers
+  pastEvent = await Event.create({
+    uuid: uuidv4(), name: 'Past Event', dateTime: pastDate,
+    address: '4 Test St SINGAPORE 238801', postalCode: '238801',
+    deadline: futureDeadline, capacity: 100, handlerUuid: employee.uuid,
   });
 });
 
@@ -157,6 +166,28 @@ describe('POST /api/public/register', () => {
       .send({ eventUuid: uuidv4(), emailAddress: 'user@example.com' });
 
     expect(res.status).toBe(400);
+  });
+
+  it('should return 400 when event has already taken place (event still open check)', async () => {
+    const res = await request(app)
+      .post('/api/public/register')
+      .send({ eventUuid: pastEvent.uuid, emailAddress: 'user@example.com' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/event has already taken place/i);
+  });
+
+  it('should use a transaction to assign sequential registration numbers with no gaps', async () => {
+    const emails = ['t1@example.com', 't2@example.com', 't3@example.com'];
+    const results: string[] = [];
+    for (const email of emails) {
+      const res = await request(app)
+        .post('/api/public/register')
+        .send({ eventUuid: openEvent.uuid, emailAddress: email });
+      expect(res.status).toBe(200);
+      results.push(res.body.registrationNo);
+    }
+    expect(results).toEqual(['00001', '00002', '00003']);
   });
 
   it('should return 421 for missing eventUuid', async () => {
