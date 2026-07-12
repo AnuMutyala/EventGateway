@@ -1,12 +1,20 @@
 import { useState } from "react";
 import styled from "styled-components";
-import { useHandlers, useUpdateEvent } from "../hooks/useApi";
+import { useHandlers, useCreateEvent, useUpdateEvent } from "../hooks/useApi";
 import { AdminEvent } from "../services/api";
 
-interface Props {
+interface CreateProps {
+  mode: "create";
+  onClose: () => void;
+}
+
+interface EditProps {
+  mode: "edit";
   event: AdminEvent;
   onClose: () => void;
 }
+
+type Props = CreateProps | EditProps;
 
 function toDatetimeLocal(iso: string): string {
   const d = new Date(iso);
@@ -14,22 +22,40 @@ function toDatetimeLocal(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function EditEventModal({ event, onClose }: Props) {
+const EMPTY_FORM = {
+  name: "",
+  dateTime: "",
+  postalCode: "",
+  deadline: "",
+  capacity: "",
+  handlerUuid: "",
+};
+
+export default function EventFormModal(props: Props) {
+  const { mode, onClose } = props;
+  const event = mode === "edit" ? props.event : null;
+
   const { data: handlers } = useHandlers();
+  const createEvent = useCreateEvent();
   const updateEvent = useUpdateEvent();
 
-  const initial = {
-    name: event.name,
-    dateTime: toDatetimeLocal(event.dateTime),
-    postalCode: event.postalCode,
-    deadline: toDatetimeLocal(event.deadline),
-    capacity: String(event.capacity),
-    handlerUuid: event.handler.uuid,
-  };
+  const initial = event
+    ? {
+        name: event.name,
+        dateTime: toDatetimeLocal(event.dateTime),
+        postalCode: event.postalCode,
+        deadline: toDatetimeLocal(event.deadline),
+        capacity: String(event.capacity),
+        handlerUuid: event.handler.uuid,
+      }
+    : EMPTY_FORM;
 
   const [form, setForm] = useState(initial);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [submitError, setSubmitError] = useState("");
+
+  const isPending =
+    mode === "create" ? createEvent.isPending : updateEvent.isPending;
 
   function handleChange(
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
@@ -42,33 +68,51 @@ export default function EditEventModal({ event, onClose }: Props) {
     setFieldErrors({});
     setSubmitError("");
 
-    const hasChanges = (Object.keys(initial) as (keyof typeof initial)[]).some(
-      (k) => form[k] !== initial[k],
-    );
-    if (!hasChanges) {
-      onClose();
-      return;
+    if (mode === "edit") {
+      const hasChanges = (
+        Object.keys(initial) as (keyof typeof initial)[]
+      ).some((k) => form[k] !== initial[k]);
+      if (!hasChanges) {
+        onClose();
+        return;
+      }
     }
 
     try {
-      await updateEvent.mutateAsync({
-        uuid: event.uuid,
-        data: {
+      if (mode === "create") {
+        await createEvent.mutateAsync({
           name: form.name,
           dateTime: form.dateTime,
           postalCode: form.postalCode,
           deadline: form.deadline,
           capacity: Number(form.capacity),
           handlerUuid: form.handlerUuid,
-        },
-      });
+        });
+      } else {
+        await updateEvent.mutateAsync({
+          uuid: event!.uuid,
+          data: {
+            name: form.name,
+            dateTime: form.dateTime,
+            postalCode: form.postalCode,
+            deadline: form.deadline,
+            capacity: Number(form.capacity),
+            handlerUuid: form.handlerUuid,
+          },
+        });
+      }
       onClose();
     } catch (err: any) {
       const data = err?.response?.data;
       if (data?.errors) {
         setFieldErrors(data.errors);
       } else {
-        setSubmitError(data?.message || "Failed to update event.");
+        setSubmitError(
+          data?.message ||
+            (mode === "create"
+              ? "Failed to create event."
+              : "Failed to update event."),
+        );
       }
     }
   }
@@ -77,7 +121,9 @@ export default function EditEventModal({ event, onClose }: Props) {
     <Overlay>
       <ModalCard>
         <ModalHeader>
-          <ModalTitle>Edit Event</ModalTitle>
+          <ModalTitle>
+            {mode === "create" ? "Create Event" : "Edit Event"}
+          </ModalTitle>
           <CloseButton onClick={onClose}>&times;</CloseButton>
         </ModalHeader>
 
@@ -88,6 +134,9 @@ export default function EditEventModal({ event, onClose }: Props) {
               value={form.name}
               onChange={handleChange}
               $hasError={!!fieldErrors.name}
+              placeholder={
+                mode === "create" ? "e.g. Tech Conference 2026" : undefined
+              }
             />
           </Field>
 
@@ -133,6 +182,7 @@ export default function EditEventModal({ event, onClose }: Props) {
               onChange={handleChange}
               min={1}
               max={99999}
+              placeholder={mode === "create" ? "Max attendees" : undefined}
               $hasError={!!fieldErrors.capacity}
             />
           </Field>
@@ -159,8 +209,14 @@ export default function EditEventModal({ event, onClose }: Props) {
             <SecondaryButton type="button" onClick={onClose}>
               Cancel
             </SecondaryButton>
-            <PrimaryButton type="submit" disabled={updateEvent.isPending}>
-              {updateEvent.isPending ? "Saving…" : "Save Changes"}
+            <PrimaryButton type="submit" disabled={isPending}>
+              {mode === "create"
+                ? isPending
+                  ? "Creating…"
+                  : "Create Event"
+                : isPending
+                  ? "Saving…"
+                  : "Save Changes"}
             </PrimaryButton>
           </Actions>
         </Form>
@@ -234,6 +290,7 @@ const CloseButton = styled.button`
   color: #6b7280;
   cursor: pointer;
   line-height: 1;
+
   &:hover {
     color: #111827;
   }
@@ -263,6 +320,7 @@ const TextInput = styled.input<{ $hasError?: boolean }>`
   border-radius: 0.375rem;
   padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
+
   &:focus {
     outline: 2px solid ${(p) => (p.$hasError ? "#ef4444" : "#3b82f6")};
     outline-offset: 0;
@@ -276,6 +334,7 @@ const TextSelect = styled.select<{ $hasError?: boolean }>`
   padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
   background: #fff;
+
   &:focus {
     outline: 2px solid ${(p) => (p.$hasError ? "#ef4444" : "#3b82f6")};
     outline-offset: 0;
@@ -310,9 +369,11 @@ const PrimaryButton = styled.button`
   font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
+
   &:hover:not(:disabled) {
     background: #1d4ed8;
   }
+
   &:disabled {
     opacity: 0.6;
     cursor: not-allowed;
@@ -327,6 +388,7 @@ const SecondaryButton = styled.button`
   padding: 0.5rem 1rem;
   font-size: 0.875rem;
   cursor: pointer;
+
   &:hover {
     background: #f9fafb;
   }

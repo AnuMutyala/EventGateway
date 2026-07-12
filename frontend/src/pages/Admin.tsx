@@ -5,9 +5,8 @@ import EventIcon from "@mui/icons-material/Event";
 import { useAdminEvents, useCloseEvent, useDeleteEvent } from "../hooks/useApi";
 import { AdminEvent } from "../services/api";
 import { formatDateTime, formatDate } from "../lib/utils";
-import CreateEventModal from "../components/CreateEventModal";
+import EventFormModal from "../components/EventFormModal";
 import CreateHandlerModal from "../components/CreateHandlerModal";
-import EditEventModal from "../components/EditEventModal";
 import ConfirmModal from "../components/ConfirmModal";
 import ActionMenu from "../components/ActionMenu";
 import TrendModal from "../components/TrendModal";
@@ -219,12 +218,18 @@ export default function Admin() {
         )}
       </Content>
 
-      {showCreate && <CreateEventModal onClose={() => setShowCreate(false)} />}
+      {showCreate && (
+        <EventFormModal mode="create" onClose={() => setShowCreate(false)} />
+      )}
       {showCreateHandler && (
         <CreateHandlerModal onClose={() => setShowCreateHandler(false)} />
       )}
       {editEvent && (
-        <EditEventModal event={editEvent} onClose={() => setEditEvent(null)} />
+        <EventFormModal
+          mode="edit"
+          event={editEvent}
+          onClose={() => setEditEvent(null)}
+        />
       )}
       {confirmModal && (
         <ConfirmModal
