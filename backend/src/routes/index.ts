@@ -31,6 +31,11 @@ export function RegisterRoutes(app: Express) {
     return ctrl.createNewEvent(req.body);
   }));
 
+  app.put('/api/admin/events/:uuid', wrap(req => {
+    const ctrl = new AdminEventsController();
+    return ctrl.updateEvent(String(req.params.uuid), req.body);
+  }));
+
   app.post('/api/admin/events/:uuid/trend', wrap(req => {
     const ctrl = new AdminEventsController();
     return ctrl.getEventTrend(String(req.params.uuid));

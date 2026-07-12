@@ -327,6 +327,26 @@ describe('POST /api/admin/events', () => {
     expect(res.status).toBe(421);
     expect(res.body.errors.postalCode).toBeDefined();
   });
+
+  it('should return 421 with generic message when OneMap throws an unexpected error', async () => {
+    mockedValidateAndGetAddress.mockRejectedValueOnce(new Error('Network failure'));
+    const futureDate = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    const deadline = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+
+    const res = await request(app)
+      .post('/api/admin/events')
+      .send({
+        name: 'Network Error Event',
+        dateTime: futureDate.toISOString(),
+        postalCode: '238801',
+        deadline: deadline.toISOString(),
+        capacity: 100,
+        handlerUuid: employee1.uuid,
+      });
+
+    expect(res.status).toBe(421);
+    expect(res.body.errors.postalCode[0]).toMatch(/unable to validate/i);
+  });
 });
 
 describe('GET /api/admin/handlers', () => {
@@ -380,5 +400,308 @@ describe('POST /api/admin/events/:uuid/trend', () => {
       .post(`/api/admin/events/${uuidv4()}/trend`);
 
     expect(res.status).toBe(400);
+  });
+});
+
+describe('POST /api/admin/handlers', () => {
+  it('should create a new handler successfully', async () => {
+    const res = await request(app)
+      .post('/api/admin/handlers')
+      .send({ name: 'Charlie Davis', email: 'charlie@test.com' });
+    expect(res.status).toBe(200);
+  });
+
+  it('should return 421 for missing name', async () => {
+    const res = await request(app)
+      .post('/api/admin/handlers')
+      .send({ email: 'noname@test.com' });
+    expect(res.status).toBe(421);
+    expect(res.body.errors.name).toBeDefined();
+  });
+
+  it('should return 421 for missing email', async () => {
+    const res = await request(app)
+      .post('/api/admin/handlers')
+      .send({ name: 'No Email' });
+    expect(res.status).toBe(421);
+    expect(res.body.errors.email).toBeDefined();
+  });
+
+  it('should return 421 for invalid email format', async () => {
+    const res = await request(app)
+      .post('/api/admin/handlers')
+      .send({ name: 'Test User', email: 'not-an-email' });
+    expect(res.status).toBe(421);
+    expect(res.body.errors.email).toBeDefined();
+  });
+
+  it('should return 421 for duplicate email', async () => {
+    // employee1 with email 'alice@test.com' already exists from beforeEach
+    const res = await request(app)
+      .post('/api/admin/handlers')
+      .send({ name: 'Another Alice', email: 'alice@test.com' });
+    expect(res.status).toBe(421);
+    expect(res.body.errors.email).toBeDefined();
+  });
+});
+
+describe('POST /api/admin/events/:uuid/close', () => {
+  it('should close an open event', async () => {
+    const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const deadline = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    const event = await Event.create({
+      uuid: uuidv4(), name: 'Event to Close', dateTime: futureDate,
+      address: '1 Test St SINGAPORE 238801', postalCode: '238801',
+      deadline, capacity: 10, handlerUuid: employee1.uuid,
+    });
+
+    const res = await request(app).post(`/api/admin/events/${event.uuid}/close`);
+    expect(res.status).toBe(200);
+
+    const updated = await Event.findByPk(event.uuid);
+    expect(new Date(updated!.deadline).getTime()).toBeLessThan(Date.now());
+  });
+
+  it('should return 400 for non-existent event', async () => {
+    const res = await request(app).post(`/api/admin/events/${uuidv4()}/close`);
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('DELETE /api/admin/events/:uuid', () => {
+  it('should delete an event with no registrations', async () => {
+    const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const deadline = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    const event = await Event.create({
+      uuid: uuidv4(), name: 'Event to Delete', dateTime: futureDate,
+      address: '1 Test St SINGAPORE 238801', postalCode: '238801',
+      deadline, capacity: 10, handlerUuid: employee1.uuid,
+    });
+
+    const res = await request(app).delete(`/api/admin/events/${event.uuid}`);
+    expect(res.status).toBe(200);
+    expect(await Event.findByPk(event.uuid)).toBeNull();
+  });
+
+  it('should return 400 for non-existent event', async () => {
+    const res = await request(app).delete(`/api/admin/events/${uuidv4()}`);
+    expect(res.status).toBe(400);
+  });
+
+  it('should return 400 when event has registrations', async () => {
+    const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const deadline = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    const event = await Event.create({
+      uuid: uuidv4(), name: 'Registered Event', dateTime: futureDate,
+      address: '1 Test St SINGAPORE 238801', postalCode: '238801',
+      deadline, capacity: 10, handlerUuid: employee1.uuid,
+    });
+    await Registration.create({
+      uuid: uuidv4(), eventUuid: event.uuid,
+      emailAddress: 'reg@test.com', registrationNo: '00001',
+    });
+
+    const res = await request(app).delete(`/api/admin/events/${event.uuid}`);
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('PUT /api/admin/events/:uuid', () => {
+  let updateEvent: Event;
+
+  beforeEach(async () => {
+    const futureDate = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    const deadline = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+    updateEvent = await Event.create({
+      uuid: uuidv4(), name: 'Updatable Event', dateTime: futureDate,
+      address: '1 Test St SINGAPORE 238801', postalCode: '238801',
+      deadline, capacity: 10, handlerUuid: employee1.uuid,
+    });
+    mockedValidateAndGetAddress.mockClear();
+    mockedValidateAndGetAddress.mockResolvedValue('1 TEST STREET SINGAPORE 238801');
+  });
+
+  it('should update event successfully with same postal code (no OneMap call)', async () => {
+    const futureDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+    const deadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    const res = await request(app)
+      .put(`/api/admin/events/${updateEvent.uuid}`)
+      .send({
+        name: 'Updated Event Name',
+        dateTime: futureDate.toISOString(),
+        postalCode: '238801',
+        deadline: deadline.toISOString(),
+        capacity: 20,
+        handlerUuid: employee1.uuid,
+      });
+    expect(res.status).toBe(200);
+    expect(mockedValidateAndGetAddress).not.toHaveBeenCalled();
+  });
+
+  it('should update event with new postal code via OneMap', async () => {
+    mockedValidateAndGetAddress.mockResolvedValueOnce('2 NEW ST SINGAPORE 654321');
+    const futureDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+    const deadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    const res = await request(app)
+      .put(`/api/admin/events/${updateEvent.uuid}`)
+      .send({
+        name: 'Updated Event Name',
+        dateTime: futureDate.toISOString(),
+        postalCode: '654321',
+        deadline: deadline.toISOString(),
+        capacity: 20,
+        handlerUuid: employee1.uuid,
+      });
+    expect(res.status).toBe(200);
+    expect(mockedValidateAndGetAddress).toHaveBeenCalledWith('654321');
+  });
+
+  it('should return 400 for non-existent event', async () => {
+    const futureDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+    const deadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    const res = await request(app)
+      .put(`/api/admin/events/${uuidv4()}`)
+      .send({
+        name: 'Does Not Matter', dateTime: futureDate.toISOString(),
+        postalCode: '238801', deadline: deadline.toISOString(),
+        capacity: 10, handlerUuid: employee1.uuid,
+      });
+    expect(res.status).toBe(400);
+  });
+
+  it('should return 400 when event has registrations', async () => {
+    await Registration.create({
+      uuid: uuidv4(), eventUuid: updateEvent.uuid,
+      emailAddress: 'r@test.com', registrationNo: '00001',
+    });
+    const futureDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+    const deadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    const res = await request(app)
+      .put(`/api/admin/events/${updateEvent.uuid}`)
+      .send({
+        name: 'Updated', dateTime: futureDate.toISOString(),
+        postalCode: '238801', deadline: deadline.toISOString(),
+        capacity: 10, handlerUuid: employee1.uuid,
+      });
+    expect(res.status).toBe(400);
+  });
+
+  it('should return 421 for invalid input fields', async () => {
+    const res = await request(app)
+      .put(`/api/admin/events/${updateEvent.uuid}`)
+      .send({
+        name: '',
+        dateTime: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+        postalCode: '238801',
+        deadline: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
+        capacity: 10,
+        handlerUuid: employee1.uuid,
+      });
+    expect(res.status).toBe(421);
+    expect(res.body.errors).toBeDefined();
+  });
+
+  it('should return 400 for invalid handlerUuid', async () => {
+    const futureDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+    const deadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    const res = await request(app)
+      .put(`/api/admin/events/${updateEvent.uuid}`)
+      .send({
+        name: 'Updated', dateTime: futureDate.toISOString(),
+        postalCode: '238801', deadline: deadline.toISOString(),
+        capacity: 10, handlerUuid: uuidv4(),
+      });
+    expect(res.status).toBe(400);
+  });
+
+  it('should return 421 when name conflicts with another event', async () => {
+    const futureDate = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    const deadline = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+    await Event.create({
+      uuid: uuidv4(), name: 'Conflicting Event Name', dateTime: futureDate,
+      address: '2 Test St SINGAPORE 654321', postalCode: '654321',
+      deadline, capacity: 10, handlerUuid: employee2.uuid,
+    });
+
+    const res = await request(app)
+      .put(`/api/admin/events/${updateEvent.uuid}`)
+      .send({
+        name: 'Conflicting Event Name',
+        dateTime: futureDate.toISOString(),
+        postalCode: '238801',
+        deadline: deadline.toISOString(),
+        capacity: 10,
+        handlerUuid: employee1.uuid,
+      });
+    expect(res.status).toBe(421);
+    expect(res.body.errors.name).toBeDefined();
+  });
+
+  it('should return 421 when handler already has another open event', async () => {
+    const futureDate = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    const deadline = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+    await Event.create({
+      uuid: uuidv4(), name: 'employee2 Open Event', dateTime: futureDate,
+      address: '2 Test St SINGAPORE 654321', postalCode: '654321',
+      deadline, capacity: 10, handlerUuid: employee2.uuid,
+    });
+
+    const res = await request(app)
+      .put(`/api/admin/events/${updateEvent.uuid}`)
+      .send({
+        name: 'Updatable Event',
+        dateTime: futureDate.toISOString(),
+        postalCode: '238801',
+        deadline: deadline.toISOString(),
+        capacity: 10,
+        handlerUuid: employee2.uuid,
+      });
+    expect(res.status).toBe(421);
+    expect(res.body.errors.handlerUuid).toBeDefined();
+  });
+
+  it('should return 421 when OneMap fails with OnemapValidationError for new postal code', async () => {
+    mockedValidateAndGetAddress.mockRejectedValueOnce(
+      new onemapService.ValidationError('Postal code not found')
+    );
+    const futureDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+    const deadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    const res = await request(app)
+      .put(`/api/admin/events/${updateEvent.uuid}`)
+      .send({
+        name: 'Updated Event Name',
+        dateTime: futureDate.toISOString(),
+        postalCode: '999999',
+        deadline: deadline.toISOString(),
+        capacity: 10,
+        handlerUuid: employee1.uuid,
+      });
+    expect(res.status).toBe(421);
+    expect(res.body.errors.postalCode).toBeDefined();
+  });
+
+  it('should return 421 with generic message when OneMap throws unexpected error for new postal code', async () => {
+    mockedValidateAndGetAddress.mockRejectedValueOnce(new Error('Network failure'));
+    const futureDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+    const deadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    const res = await request(app)
+      .put(`/api/admin/events/${updateEvent.uuid}`)
+      .send({
+        name: 'Updated Event Name',
+        dateTime: futureDate.toISOString(),
+        postalCode: '999999',
+        deadline: deadline.toISOString(),
+        capacity: 10,
+        handlerUuid: employee1.uuid,
+      });
+    expect(res.status).toBe(421);
+    expect(res.body.errors.postalCode[0]).toMatch(/unable to validate/i);
   });
 });

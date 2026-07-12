@@ -1,14 +1,15 @@
-import { Body, Controller, Delete, Get, Path, Post, Query, Route, SuccessResponse } from 'tsoa';
+import { Body, Controller, Delete, Get, Path, Post, Put, Query, Route, SuccessResponse } from 'tsoa';
 import { findAllEmployees } from '../repositories/employeeRepository';
 import {
   listEventsService,
   createEventService,
+  updateEventService,
   getEventTrendService,
   closeEventService,
   deleteEventService,
   createHandlerService,
 } from '../services/adminEventService';
-import { AdminEventsResponse, CreateEventInput, CreateHandlerInput, TrendPoint } from '../types';
+import { AdminEventsResponse, CreateEventInput, UpdateEventInput, CreateHandlerInput, TrendPoint } from '../types';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -51,6 +52,13 @@ export class AdminEventsController extends Controller {
   @SuccessResponse('200')
   public async createNewEvent(@Body() body: CreateEventInput): Promise<null> {
     await createEventService(body);
+    return null;
+  }
+
+  @Put('{uuid}')
+  @SuccessResponse('200')
+  public async updateEvent(@Path() uuid: string, @Body() body: UpdateEventInput): Promise<null> {
+    await updateEventService(uuid, body);
     return null;
   }
 

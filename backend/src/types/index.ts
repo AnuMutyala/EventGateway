@@ -15,6 +15,7 @@ export interface AdminEventItem {
   name: string;
   dateTime: string;
   address: string;
+  postalCode: string;
   deadline: string;
   capacity: number;
   registrationCount: number;
@@ -34,6 +35,8 @@ export interface CreateEventInput extends Record<string, unknown> {
   capacity: number;
   handlerUuid: string;
 }
+
+export type UpdateEventInput = CreateEventInput;
 
 export interface TrendPoint {
   date: string;

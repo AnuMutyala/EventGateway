@@ -25,6 +25,14 @@ export function useCreateEvent() {
   });
 }
 
+export function useUpdateEvent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: adminApi.updateEvent,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-events'] }),
+  });
+}
+
 export function useCloseEvent() {
   const queryClient = useQueryClient();
   return useMutation({

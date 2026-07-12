@@ -5,7 +5,9 @@ import { AdminEvent } from "../services/api";
 import { formatDateTime, formatDate } from "../lib/utils";
 import CreateEventModal from "../components/CreateEventModal";
 import CreateHandlerModal from "../components/CreateHandlerModal";
+import EditEventModal from "../components/EditEventModal";
 import ConfirmModal from "../components/ConfirmModal";
+import ActionMenu from "../components/ActionMenu";
 import TrendModal from "../components/TrendModal";
 import AppHeader from "../components/AppHeader";
 
@@ -18,6 +20,7 @@ export default function Admin() {
   const [openOnly, setOpenOnly] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [showCreateHandler, setShowCreateHandler] = useState(false);
+  const [editEvent, setEditEvent] = useState<AdminEvent | null>(null);
   const [trendEvent, setTrendEvent] = useState<AdminEvent | null>(null);
   const [confirmModal, setConfirmModal] = useState<{
     title: string;
@@ -143,53 +146,44 @@ export default function Admin() {
                           </StatusBadge>
                         </BodyCell>
                         <BodyCell $align="right">
-                          <ActionGroup>
-                            <TrendButton onClick={() => setTrendEvent(ev)}>
-                              Trend
-                            </TrendButton>
-                            {isOpen && (
-                              <CloseEventButton
-                                onClick={() =>
-                                  setConfirmModal({
-                                    title: "Close Event",
-                                    message: `Close "${ev.name}"? No new registrations will be accepted.`,
-                                    confirmLabel: "Close Event",
-                                    variant: "warning",
-                                    onConfirm: () => {
-                                      closeEvent.mutate(ev.uuid);
-                                      setConfirmModal(null);
-                                    },
-                                  })
-                                }
-                              >
-                                Close
-                              </CloseEventButton>
-                            )}
-                            <DeleteButton
-                              onClick={() => {
-                                if (ev.registrationCount > 0) {
-                                  setConfirmModal({
-                                    title: "Cannot Delete Event",
-                                    message: `"${ev.name}" has ${ev.registrationCount} registration(s) and cannot be deleted.`,
-                                    variant: "danger",
-                                  });
-                                  return;
-                                }
+                          <ActionMenu
+                            isEventOpen={isOpen}
+                            canEdit={ev.registrationCount === 0}
+                            onTrend={() => setTrendEvent(ev)}
+                            onEdit={() => setEditEvent(ev)}
+                            onCloseEvent={() =>
+                              setConfirmModal({
+                                title: "Close Event",
+                                message: `Close "${ev.name}"? No new registrations will be accepted.`,
+                                confirmLabel: "Close Event",
+                                variant: "warning",
+                                onConfirm: () => {
+                                  closeEvent.mutate(ev.uuid);
+                                  setConfirmModal(null);
+                                },
+                              })
+                            }
+                            onDelete={() => {
+                              if (ev.registrationCount > 0) {
                                 setConfirmModal({
-                                  title: "Delete Event",
-                                  message: `Delete "${ev.name}"? This cannot be undone.`,
-                                  confirmLabel: "Delete",
+                                  title: "Cannot Delete Event",
+                                  message: `"${ev.name}" has ${ev.registrationCount} registration(s) and cannot be deleted.`,
                                   variant: "danger",
-                                  onConfirm: () => {
-                                    deleteEvent.mutate(ev.uuid);
-                                    setConfirmModal(null);
-                                  },
                                 });
-                              }}
-                            >
-                              Delete
-                            </DeleteButton>
-                          </ActionGroup>
+                                return;
+                              }
+                              setConfirmModal({
+                                title: "Delete Event",
+                                message: `Delete "${ev.name}"? This cannot be undone.`,
+                                confirmLabel: "Delete",
+                                variant: "danger",
+                                onConfirm: () => {
+                                  deleteEvent.mutate(ev.uuid);
+                                  setConfirmModal(null);
+                                },
+                              });
+                            }}
+                          />
                         </BodyCell>
                       </BodyRow>
                     );
@@ -224,6 +218,9 @@ export default function Admin() {
       {showCreate && <CreateEventModal onClose={() => setShowCreate(false)} />}
       {showCreateHandler && (
         <CreateHandlerModal onClose={() => setShowCreateHandler(false)} />
+      )}
+      {editEvent && (
+        <EditEventModal event={editEvent} onClose={() => setEditEvent(null)} />
       )}
       {confirmModal && (
         <ConfirmModal
@@ -416,48 +413,6 @@ const StatusBadge = styled.span<{ $isOpen: boolean }>`
   font-weight: 500;
   color: ${(props) => (props.$isOpen ? "#15803d" : "#6b7280")};
   background: ${(props) => (props.$isOpen ? "#dcfce7" : "#f3f4f6")};
-`;
-
-const TrendButton = styled.button`
-  border: 0;
-  background: transparent;
-  color: #2563eb;
-  font-size: 0.75rem;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
-`;
-
-const ActionGroup = styled.div`
-  display: flex;
-  gap: 0.5rem;
-  justify-content: flex-end;
-`;
-
-const CloseEventButton = styled.button`
-  border: 0;
-  background: transparent;
-  color: #d97706;
-  font-size: 0.75rem;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
-`;
-
-const DeleteButton = styled.button`
-  border: 0;
-  background: transparent;
-  color: #dc2626;
-  font-size: 0.75rem;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
 `;
 
 const PaginationRow = styled.div`

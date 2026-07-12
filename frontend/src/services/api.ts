@@ -18,6 +18,7 @@ export interface AdminEvent {
   name: string;
   dateTime: string;
   address: string;
+  postalCode: string;
   deadline: string;
   capacity: number;
   registrationCount: number;
@@ -71,6 +72,13 @@ export const adminApi = {
     handlerUuid: string;
   }): Promise<void> => {
     await api.post('/admin/events', data);
+  },
+
+  updateEvent: async (params: {
+    uuid: string;
+    data: { name: string; dateTime: string; postalCode: string; deadline: string; capacity: number; handlerUuid: string };
+  }): Promise<void> => {
+    await api.put(`/admin/events/${params.uuid}`, params.data);
   },
 
   getHandlers: async (): Promise<Handler[]> => {

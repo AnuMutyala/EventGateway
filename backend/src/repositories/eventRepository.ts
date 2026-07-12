@@ -49,6 +49,10 @@ export async function findEventByName(name: string): Promise<Event | null> {
   return Event.findOne({ where: { name } });
 }
 
+export async function findEventByNameExcluding(name: string, excludeUuid: string): Promise<Event | null> {
+  return Event.findOne({ where: { name, uuid: { [Op.ne]: excludeUuid } } });
+}
+
 export async function findOpenEventsByHandler(handlerUuid: string): Promise<Event[]> {
   const regCountSubquery = makeRegCountSubquery();
   return Event.findAll({
@@ -56,6 +60,14 @@ export async function findOpenEventsByHandler(handlerUuid: string): Promise<Even
     attributes: {
       include: [[regCountSubquery, 'registrationCount']],
     },
+  });
+}
+
+export async function findOpenEventsByHandlerExcluding(handlerUuid: string, excludeUuid: string): Promise<Event[]> {
+  const regCountSubquery = makeRegCountSubquery();
+  return Event.findAll({
+    where: { handlerUuid, uuid: { [Op.ne]: excludeUuid } },
+    attributes: { include: [[regCountSubquery, 'registrationCount']] },
   });
 }
 
@@ -79,8 +91,22 @@ export async function createEvent(data: {
   return Event.create(data);
 }
 
+export async function updateEventByUuid(uuid: string, data: {
+  name: string;
+  dateTime: Date;
+  address: string;
+  postalCode: string;
+  deadline: Date;
+  capacity: number;
+  handlerUuid: string;
+}): Promise<void> {
+  await Event.update(data, { where: { uuid } });
+}
+
 export async function closeEventByUuid(uuid: string): Promise<void> {
-  await Event.update({ deadline: new Date() }, { where: { uuid } });
+  // Set deadline 1 second in the past so deadline < now is immediately true
+  const closedAt = new Date(Date.now() - 1000);
+  await Event.update({ deadline: closedAt }, { where: { uuid } });
 }
 
 export async function deleteEventByUuid(uuid: string): Promise<void> {

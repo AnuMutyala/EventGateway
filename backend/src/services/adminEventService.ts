@@ -7,9 +7,12 @@ import {
   findEventsWithHandler,
   findEventByPk,
   findEventByName,
+  findEventByNameExcluding,
   findOpenEventsByHandler,
+  findOpenEventsByHandlerExcluding,
   findRegistrationsByEvent,
   createEvent,
+  updateEventByUuid,
   closeEventByUuid,
   deleteEventByUuid,
 } from '../repositories/eventRepository';
@@ -19,11 +22,12 @@ import { isValidEmail } from '../utils';
 import {
   AdminEventsResponse,
   CreateEventInput,
+  UpdateEventInput,
   CreateHandlerInput,
   TrendPoint,
 } from '../types';
 
-export type { AdminEventsResponse, CreateEventInput, CreateHandlerInput, TrendPoint };
+export type { AdminEventsResponse, CreateEventInput, UpdateEventInput, CreateHandlerInput, TrendPoint };
 
 const PAGE_SIZE = 10;
 
@@ -79,6 +83,7 @@ export async function listEventsService(
       name: e.name,
       dateTime: new Date(e.dateTime).toISOString(),
       address: e.address,
+      postalCode: e.postalCode,
       deadline: new Date(e.deadline).toISOString(),
       capacity: e.capacity,
       registrationCount: getRegistrationCount(e),
@@ -130,6 +135,57 @@ export async function createEventService(body: CreateEventInput): Promise<void> 
   }
 
   await createEvent({
+    name: name.trim(),
+    dateTime: new Date(dateTime),
+    address,
+    postalCode: postalCode.trim(),
+    deadline: new Date(deadline),
+    capacity: Number(capacity),
+    handlerUuid,
+  });
+}
+
+export async function updateEventService(uuid: string, body: UpdateEventInput): Promise<void> {
+  const { name, dateTime, postalCode, deadline, capacity, handlerUuid } = body;
+
+  const event = await findEventByPk(uuid);
+  if (!event) throw new ClientError('Event not found');
+  if (getRegistrationCount(event) > 0) throw new ClientError('Cannot update an event that has registrations');
+
+  const errors = validateCreateEventInput(body);
+  if (Object.keys(errors).length > 0) throw new ValidationError('Validation failed', errors);
+
+  const handler = await findEmployeeByPk(handlerUuid);
+  if (!handler) throw new ClientError('Handler not found');
+
+  const sameName = await findEventByNameExcluding(name.trim(), uuid);
+  if (sameName) {
+    throw new ValidationError('Validation failed', { name: ['An event with this name already exists'] });
+  }
+
+  const handlerOpenEvents = await findOpenEventsByHandlerExcluding(handlerUuid, uuid);
+  const hasOpenEvent = handlerOpenEvents.some(e => isEventOpen(e.deadline, getRegistrationCount(e), e.capacity));
+  if (hasOpenEvent) {
+    throw new ValidationError('Validation failed', {
+      handlerUuid: ['This handler already has an open event and cannot be assigned to another'],
+    });
+  }
+
+  let address: string;
+  if (postalCode.trim() === event.postalCode) {
+    address = event.address; // unchanged — skip OneMap round-trip
+  } else {
+    try {
+      address = await validateAndGetAddress(postalCode.trim());
+    } catch (err: any) {
+      if (err instanceof OnemapValidationError) {
+        throw new ValidationError('Validation failed', { postalCode: [err.message] });
+      }
+      throw new ValidationError('Validation failed', { postalCode: ['Unable to validate postal code. Please try again later.'] });
+    }
+  }
+
+  await updateEventByUuid(uuid, {
     name: name.trim(),
     dateTime: new Date(dateTime),
     address,

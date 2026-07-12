@@ -2,6 +2,7 @@ import request from 'supertest';
 import { v4 as uuidv4 } from 'uuid';
 import app from '../app';
 import { Employee, Event, Registration, sequelize } from '../models';
+import * as registrationRepo from '../repositories/registrationRepository';
 
 let employee: Employee;
 let openEvent: Event;
@@ -197,5 +198,32 @@ describe('POST /api/public/register', () => {
 
     expect(res.status).toBe(421);
     expect(res.body.errors.eventUuid).toBeDefined();
+  });
+
+  it('should return 421 when a duplicate registration race condition occurs', async () => {
+    const uniqueError = new Error('Duplicate entry') as any;
+    uniqueError.name = 'SequelizeUniqueConstraintError';
+    jest.spyOn(registrationRepo, 'createRegistrationWithNextNo').mockRejectedValueOnce(uniqueError);
+
+    const res = await request(app)
+      .post('/api/public/register')
+      .send({ eventUuid: openEvent.uuid, emailAddress: 'race@example.com' });
+
+    expect(res.status).toBe(421);
+    expect(res.body.errors.emailAddress).toBeDefined();
+    jest.restoreAllMocks();
+  });
+
+  it('should propagate unexpected errors from the registration transaction', async () => {
+    const unexpectedError = new Error('DB connection lost') as any;
+    unexpectedError.name = 'SequelizeConnectionError';
+    jest.spyOn(registrationRepo, 'createRegistrationWithNextNo').mockRejectedValueOnce(unexpectedError);
+
+    const res = await request(app)
+      .post('/api/public/register')
+      .send({ eventUuid: openEvent.uuid, emailAddress: 'err@example.com' });
+
+    expect(res.status).toBe(500);
+    jest.restoreAllMocks();
   });
 });
